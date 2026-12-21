@@ -9,7 +9,8 @@ body {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh; /* Changed from min-height so it fits the exact screen */
+  overflow: hidden; /* Prevents the outer page from scrolling */
 
   /* Polka Dot CSS Background Pattern */
   background-color: #B6E2FF;
@@ -20,9 +21,18 @@ body {
   background-position: 0 0, 12px 12px;
 }
 
+/* Prevents the header, YouTube carousel, and sort button from squishing */
+body > *:not(main) {
+  flex-shrink: 0;
+}
+
 main {
+  flex: 1; /* Stretches to fill the remaining vertical space */
+  min-height: 0; /* Allows <main> to shrink below its content height */
+  overflow-y: auto; /* Adds the scrollbar strictly inside <main> */
   padding: 20px 0; /* 20px top/bottom, 0 left/right */
 }
+
 /* ==========================================================================
    2. Header & Navigation
    ========================================================================== */
