@@ -1,22 +1,3 @@
-
-#sortBtn {
-    display: block;
-    width: 100%;
-    background-color: #000000;
-    color: #ffffff;
-    border: 1px solid #000;
-    border-bottom-left-radius: 4px;
-    border-bottom-right-radius: 4px;
-    letter-spacing: 1.5px;
-    cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-#sortBtn:hover {
-    background-color: #ffffff;
-    color: #000000;
-}
-
 * { 
   box-sizing: border-box; 
 }
@@ -219,10 +200,28 @@ border-top-right-radius: 4px;
   width: 100%;
 }
 
+#sortBtn {
+    display: block;
+    width: 100%;
+    background-color: #000000;
+    color: #ffffff;
+    border: 1px solid #000;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+#sortBtn:hover {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+
 .menu {
   padding: 10px; 
 }
-
 
 .eatg-section h2 {
   margin-top: 0;
