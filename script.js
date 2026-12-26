@@ -113,7 +113,7 @@ document.addEventListener('click', (e) => {
 });
 
 // =========================================================================
-// ARTIST UPLOAD PLAYLISTS
+// PLAYLIST & SEARCH CONFIGURATION
 // =========================================================================
 const ARTIST_PLAYLISTS = [
   { name: 'Food Wishes', id: 'UURIZtPl9nb9RiXc9btSTQNw' },
@@ -125,19 +125,24 @@ const ARTIST_PLAYLISTS = [
   { name: 'SpainonaFork', id: 'UURmRqmB5uzpx7wWYEVVdCNw' }
 ];
 
-// =========================================================================
-// CONFIGURATION
-// =========================================================================
-const VIDEOS_PER_ARTIST = 3;
+const MISC_SEARCH_TOPICS = [
+  'cooking techniques',
+  'food science',
+  'street food recipe',
+  'culinary history'
+];
+
+const VIDEOS_PER_CHANNEL = 3;
+const VIDEOS_PER_TOPIC = 4;
 const WORKER_URL = "https://art-youtube-proxy.tpaintedowl.workers.dev/";
 
 // =========================================================================
-// LOAD ARTIST VIDEOS
+// 1. LOAD CHANNEL PLAYLIST FEED (TOP BAR)
 // =========================================================================
-async function loadLatestVideos() {
-  const videoFeed = document.getElementById('youtube-video-container');
+async function loadYouTubeFeed(playlists, containerId) {
+  const videoFeed = document.getElementById(containerId);
   if (!videoFeed) {
-    console.error("Artist feed error: #youtube-video-container not found.");
+    console.error(`Feed error: #${containerId} not found.`);
     return;
   }
 
@@ -145,11 +150,12 @@ async function loadLatestVideos() {
   let allVideos = [];
 
   try {
-    for (const artist of ARTIST_PLAYLISTS) {
-      const url = `${WORKER_URL}?playlistId=${encodeURIComponent(artist.id)}&maxResults=${VIDEOS_PER_ARTIST}`;
+    for (const channel of playlists) {
+      const url = `${WORKER_URL}?playlistId=${encodeURIComponent(channel.id)}&maxResults=${VIDEOS_PER_CHANNEL}`;
       const response = await fetch(url);
+
       if (!response.ok) {
-        throw new Error(`Worker returned HTTP ${response.status} for ${artist.name}`);
+        throw new Error(`Worker returned HTTP ${response.status} for ${channel.name}`);
       }
 
       const data = await response.json();
@@ -163,136 +169,7 @@ async function loadLatestVideos() {
         if (!snippet || !snippet.resourceId) continue;
 
         allVideos.push({
-          artist: artist.name,
-          title: snippet.title,
-          videoId: snippet.resourceId.videoId,
-          publishedAt: snippet.publishedAt,
-          thumbnail:
-            snippet.thumbnails.maxres?.url ||
-            snippet.thumbnails.high?.url ||
-            snippet.thumbnails.medium?.url ||
-            snippet.thumbnails.default?.url ||
-            ""
-        });
-      }
-    }
-
-    // Sort newest first
-    allVideos.sort(function (a, b) {
-      return new Date(b.publishedAt) - new Date(a.publishedAt);
-    });
-
-    console.log('Artist videos loaded:', allVideos.length);
-
-    if (allVideos.length === 0) {
-      videoFeed.innerHTML = '<p class="youtube-feed-message">No YouTube videos could be loaded.</p>';
-      return;
-    }
-
-    videoFeed.innerHTML = '';
-
-    for (const video of allVideos) {
-      videoFeed.appendChild(createVideoCard(video, false));
-    }
-
-    initializeYouTubeScroll(videoFeed);
-
-  } catch (error) {
-    console.error("Failed to load artist videos:", error);
-    videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load YouTube videos. Check the browser console.</p>';
-  }
-}
-// =========================================================================
-// BUILD VIDEO CARD
-// =========================================================================
-function createVideoCard(video) {
-  const card = document.createElement('a');
-  card.className = 'youtube-video-card';
-  card.href = `https://youtube.com{video.videoId}`;
-  card.target = '_blank';
-  card.rel = 'noopener noreferrer';
-
-  const formattedDate = video.publishedAt
-    ? new Date(video.publishedAt).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric'
-      })
-    : '';
-
-  card.innerHTML = `
-    <div class="youtube-video-title">${video.title}</div>
-    <img src="${video.thumbnail}" alt="${video.title}" loading="lazy">
-    <div class="youtube-video-meta">
-      <div class="youtube-video-artist">${video.artist}</div>
-      <div class="youtube-video-date">${formattedDate}</div>
-    </div>
-  `;
-
-  return card;
-}
-
-// =========================================================================
-// HORIZONTAL SCROLL ARROWS
-// =========================================================================
-function initializeYouTubeScroll(container) {
-  const leftBtn = document.querySelector('.youtube-scroll-left');
-  const rightBtn = document.querySelector('.youtube-scroll-right');
-  const scrollAmount = 320;
-
-  if (leftBtn) {
-    leftBtn.addEventListener('click', () => {
-      container.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
-    });
-  }
-
-  if (rightBtn) {
-    rightBtn.addEventListener('click', () => {
-      container.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    });
-  }
-}
-
-// =========================================================================
-// INITIALIZE ON PAGE LOAD
-// =========================================================================
-document.addEventListener('DOMContentLoaded', () => {
-  loadLatestVideos();
-});
-// =========================================================================
-// LOAD ARTIST VIDEOS
-// =========================================================================
-async function loadLatestVideos() {
-  const videoFeed = document.getElementById('youtube-video-container');
-  if (!videoFeed) {
-    console.error('Artist feed error: #youtube-video-container not found.');
-    return;
-  }
-
-  videoFeed.innerHTML = '<p class="youtube-feed-message">Loading videos...</p>';
-  let allVideos = [];
-
-  try {
-    for (const artist of ARTIST_PLAYLISTS) {
-      const url = `${WORKER_URL}?playlistId=${encodeURIComponent(artist.id)}&maxResults=${VIDEOS_PER_ARTIST}`;
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error(`Worker returned HTTP ${response.status} for ${artist.name}`);
-      }
-
-      const data = await response.json();
-      if (data.error) {
-        throw new Error(data.error.message || JSON.stringify(data.error));
-      }
-
-      const items = data.items || [];
-      for (const item of items) {
-        const snippet = item.snippet;
-        if (!snippet || !snippet.resourceId) continue;
-
-        allVideos.push({
-          artist: artist.name,
+          artist: channel.name,
           title: snippet.title,
           videoId: snippet.resourceId.videoId,
           publishedAt: snippet.publishedAt,
@@ -306,12 +183,7 @@ async function loadLatestVideos() {
       }
     }
 
-    // Sort newest first
-    allVideos.sort(function (a, b) {
-      return new Date(b.publishedAt) - new Date(a.publishedAt);
-    });
-
-    console.log('Artist videos loaded:', allVideos.length);
+    allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
 
     if (allVideos.length === 0) {
       videoFeed.innerHTML = '<p class="youtube-feed-message">No YouTube videos could be loaded.</p>';
@@ -325,19 +197,87 @@ async function loadLatestVideos() {
 
     initializeYouTubeScroll(videoFeed);
   } catch (error) {
-    console.error('Failed to load artist videos:', error);
+    console.error(`Failed to load videos for #${containerId}:`, error);
     videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load YouTube videos. Check the browser console.</p>';
   }
 }
 
 // =========================================================================
-// BUILD VIDEO CARD
+// 2. LOAD TOPIC SEARCH FEED (BOTTOM BAR)
+// =========================================================================
+async function loadYouTubeSearchFeed(topics, containerId) {
+  const videoFeed = document.getElementById(containerId);
+  if (!videoFeed) {
+    console.error(`Search feed error: #${containerId} not found.`);
+    return;
+  }
+
+  videoFeed.innerHTML = '<p class="youtube-feed-message">Searching food &amp; cooking videos...</p>';
+  let allVideos = [];
+  const seenVideoIds = new Set();
+
+  try {
+    for (const topic of topics) {
+      const url = `${WORKER_URL}?q=${encodeURIComponent(topic)}&maxResults=${VIDEOS_PER_TOPIC}`;
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`Worker returned HTTP ${response.status} for "${topic}"`);
+      }
+
+      const data = await response.json();
+      if (data.error) {
+        throw new Error(data.error.message || JSON.stringify(data.error));
+      }
+
+      const items = data.items || [];
+      for (const item of items) {
+        const videoId = item.id?.videoId;
+        const snippet = item.snippet;
+        if (!videoId || !snippet || seenVideoIds.has(videoId)) continue;
+
+        seenVideoIds.add(videoId);
+        allVideos.push({
+          artist: snippet.channelTitle || topic,
+          title: snippet.title,
+          videoId: videoId,
+          publishedAt: snippet.publishedAt,
+          thumbnail:
+            snippet.thumbnails?.maxres?.url ||
+            snippet.thumbnails?.high?.url ||
+            snippet.thumbnails?.medium?.url ||
+            snippet.thumbnails?.default?.url ||
+            ''
+        });
+      }
+    }
+
+    allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+
+    if (allVideos.length === 0) {
+      videoFeed.innerHTML = '<p class="youtube-feed-message">No videos found for these topics.</p>';
+      return;
+    }
+
+    videoFeed.innerHTML = '';
+    for (const video of allVideos) {
+      videoFeed.appendChild(createVideoCard(video));
+    }
+
+    initializeYouTubeScroll(videoFeed);
+  } catch (error) {
+    console.error(`Failed to load topic search feed for #${containerId}:`, error);
+    videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load topic videos. Check the browser console.</p>';
+  }
+}
+
+// =========================================================================
+// 3. BUILD VIDEO CARD
 // =========================================================================
 function createVideoCard(video) {
   const card = document.createElement('a');
   card.className = 'youtube-video-card';
-  card.href = 'https://www.youtube.com' + '/watch?v=' + video.videoId;
-
+  card.href = "https://www.youtube.com/watch?v=" + video.videoId;
   card.target = '_blank';
   card.rel = 'noopener noreferrer';
 
@@ -362,11 +302,14 @@ function createVideoCard(video) {
 }
 
 // =========================================================================
-// HORIZONTAL SCROLL ARROWS
+// 4. HORIZONTAL SCROLL ARROWS
 // =========================================================================
 function initializeYouTubeScroll(container) {
-  const leftBtn = document.querySelector('.youtube-scroll-left');
-  const rightBtn = document.querySelector('.youtube-scroll-right');
+  const wrapper = container.closest('.youtube-feed-wrapper');
+  if (!wrapper) return;
+
+  const leftBtn = wrapper.querySelector('.youtube-scroll-left');
+  const rightBtn = wrapper.querySelector('.youtube-scroll-right');
   const scrollAmount = 320;
 
   if (leftBtn) {
@@ -383,8 +326,9 @@ function initializeYouTubeScroll(container) {
 }
 
 // =========================================================================
-// INITIALIZE ON PAGE LOAD
+// 5. INITIALIZE BOTH FEEDS ON PAGE LOAD
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
-  loadLatestVideos();
+  loadYouTubeFeed(ARTIST_PLAYLISTS, 'youtube-video-container');
+  loadYouTubeSearchFeed(MISC_SEARCH_TOPICS, 'youtube-misc-container');
 });

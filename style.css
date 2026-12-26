@@ -104,7 +104,8 @@ border-top-right-radius: 4px;
   letter-spacing: 0.08em;
 }
 
-#youtube-video-container {
+#youtube-video-container,
+#youtube-misc-container {
   display: flex;
   gap: 14px;
   overflow-x: auto;
@@ -112,7 +113,8 @@ border-top-right-radius: 4px;
   scrollbar-width: none; /* Firefox */
 }
 
-#youtube-video-container::-webkit-scrollbar {
+#youtube-video-container::-webkit-scrollbar,
+#youtube-misc-container::-webkit-scrollbar {
   display: none; /* Chrome, Safari, Edge */
 }
 
