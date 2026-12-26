@@ -259,3 +259,132 @@ function initializeYouTubeScroll(container) {
 document.addEventListener('DOMContentLoaded', () => {
   loadLatestVideos();
 });
+// =========================================================================
+// LOAD ARTIST VIDEOS
+// =========================================================================
+async function loadLatestVideos() {
+  const videoFeed = document.getElementById('youtube-video-container');
+  if (!videoFeed) {
+    console.error('Artist feed error: #youtube-video-container not found.');
+    return;
+  }
+
+  videoFeed.innerHTML = '<p class="youtube-feed-message">Loading videos...</p>';
+  let allVideos = [];
+
+  try {
+    for (const artist of ARTIST_PLAYLISTS) {
+      const url = `${WORKER_URL}?playlistId=${encodeURIComponent(artist.id)}&maxResults=${VIDEOS_PER_ARTIST}`;
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`Worker returned HTTP ${response.status} for ${artist.name}`);
+      }
+
+      const data = await response.json();
+      if (data.error) {
+        throw new Error(data.error.message || JSON.stringify(data.error));
+      }
+
+      const items = data.items || [];
+      for (const item of items) {
+        const snippet = item.snippet;
+        if (!snippet || !snippet.resourceId) continue;
+
+        allVideos.push({
+          artist: artist.name,
+          title: snippet.title,
+          videoId: snippet.resourceId.videoId,
+          publishedAt: snippet.publishedAt,
+          thumbnail:
+            snippet.thumbnails?.maxres?.url ||
+            snippet.thumbnails?.high?.url ||
+            snippet.thumbnails?.medium?.url ||
+            snippet.thumbnails?.default?.url ||
+            ''
+        });
+      }
+    }
+
+    // Sort newest first
+    allVideos.sort(function (a, b) {
+      return new Date(b.publishedAt) - new Date(a.publishedAt);
+    });
+
+    console.log('Artist videos loaded:', allVideos.length);
+
+    if (allVideos.length === 0) {
+      videoFeed.innerHTML = '<p class="youtube-feed-message">No YouTube videos could be loaded.</p>';
+      return;
+    }
+
+    videoFeed.innerHTML = '';
+    for (const video of allVideos) {
+      videoFeed.appendChild(createVideoCard(video));
+    }
+
+    initializeYouTubeScroll(videoFeed);
+  } catch (error) {
+    console.error('Failed to load artist videos:', error);
+    videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load YouTube videos. Check the browser console.</p>';
+  }
+}
+
+// =========================================================================
+// BUILD VIDEO CARD
+// =========================================================================
+function createVideoCard(video) {
+  const card = document.createElement('a');
+  card.className = 'youtube-video-card';
+  card.href = 'https://www.youtube.com' + '/watch?v=' + video.videoId;
+
+  card.target = '_blank';
+  card.rel = 'noopener noreferrer';
+
+  const formattedDate = video.publishedAt
+    ? new Date(video.publishedAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      })
+    : '';
+
+  card.innerHTML = `
+    <div class="youtube-video-title">${video.title}</div>
+    <img src="${video.thumbnail}" alt="${video.title}" loading="lazy">
+    <div class="youtube-video-meta">
+      <div class="youtube-video-artist">${video.artist}</div>
+      <div class="youtube-video-date">${formattedDate}</div>
+    </div>
+  `;
+
+  return card;
+}
+
+// =========================================================================
+// HORIZONTAL SCROLL ARROWS
+// =========================================================================
+function initializeYouTubeScroll(container) {
+  const leftBtn = document.querySelector('.youtube-scroll-left');
+  const rightBtn = document.querySelector('.youtube-scroll-right');
+  const scrollAmount = 320;
+
+  if (leftBtn) {
+    leftBtn.addEventListener('click', () => {
+      container.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+    });
+  }
+
+  if (rightBtn) {
+    rightBtn.addEventListener('click', () => {
+      container.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    });
+  }
+}
+
+// =========================================================================
+// INITIALIZE ON PAGE LOAD
+// =========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  loadLatestVideos();
+});
