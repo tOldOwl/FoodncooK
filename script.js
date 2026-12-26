@@ -70,7 +70,7 @@ document.addEventListener("DOMContentLoaded", function() {
         updateCardTimestampText(recipe);
     });
 
-    // Initial default sort layout (Earliest Date First)
+    // Initial default sort layout (Newest Date First)
     recipes.sort((recipeA, recipeB) => {
         const dateStrA = recipeA.getAttribute('data-date') || "";
         const dateStrB = recipeB.getAttribute('data-date') || "";
@@ -102,7 +102,6 @@ document.addEventListener('click', (e) => {
             localStorage.setItem(recipeTitle, newDate);
             recipeCard.setAttribute('data-date', newDate);
             
-            // Fix: Update the text dynamically right away instead of using location.reload()
             updateCardTimestampText(recipeCard);
             
             // Re-run the active sort so the newly updated date snaps to its correct sorted spot
@@ -135,6 +134,52 @@ const MISC_SEARCH_TOPICS = [
 const VIDEOS_PER_CHANNEL = 3;
 const VIDEOS_PER_TOPIC = 4;
 const WORKER_URL = "https://art-youtube-proxy.tpaintedowl.workers.dev/";
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+// =========================================================================
+// CACHE & TEXT HELPERS
+// =========================================================================
+async function fetchWithCache(url) {
+  const cacheKey = `yt_feed_${url}`;
+  const cached = localStorage.getItem(cacheKey);
+
+  if (cached) {
+    try {
+      const { timestamp, data } = JSON.parse(cached);
+      if (Date.now() - timestamp < CACHE_TTL_MS) {
+        return data;
+      }
+    } catch {
+      localStorage.removeItem(cacheKey);
+    }
+  }
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`HTTP ${response.status}: ${errorText}`);
+  }
+
+  const data = await response.json();
+  if (data.error) {
+    throw new Error(data.error.message || JSON.stringify(data.error));
+  }
+
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), data }));
+  } catch (e) {
+    console.warn("LocalStorage full, skipping cache write:", e);
+  }
+
+  return data;
+}
+
+// Decodes HTML entities like &amp; or &#39; returned by YouTube search snippets
+function decodeHtml(str) {
+  const txt = document.createElement('textarea');
+  txt.innerHTML = str || '';
+  return txt.value;
+}
 
 // =========================================================================
 // 1. LOAD CHANNEL PLAYLIST FEED (TOP BAR)
@@ -149,19 +194,10 @@ async function loadYouTubeFeed(playlists, containerId) {
   videoFeed.innerHTML = '<p class="youtube-feed-message">Loading videos...</p>';
   let allVideos = [];
 
-  try {
-    for (const channel of playlists) {
+  for (const channel of playlists) {
+    try {
       const url = `${WORKER_URL}?playlistId=${encodeURIComponent(channel.id)}&maxResults=${VIDEOS_PER_CHANNEL}`;
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error(`Worker returned HTTP ${response.status} for ${channel.name}`);
-      }
-
-      const data = await response.json();
-      if (data.error) {
-        throw new Error(data.error.message || JSON.stringify(data.error));
-      }
+      const data = await fetchWithCache(url);
 
       const items = data.items || [];
       for (const item of items) {
@@ -170,7 +206,7 @@ async function loadYouTubeFeed(playlists, containerId) {
 
         allVideos.push({
           artist: channel.name,
-          title: snippet.title,
+          title: decodeHtml(snippet.title),
           videoId: snippet.resourceId.videoId,
           publishedAt: snippet.publishedAt,
           thumbnail:
@@ -181,25 +217,24 @@ async function loadYouTubeFeed(playlists, containerId) {
             ''
         });
       }
+    } catch (error) {
+      console.warn(`Skipped channel "${channel.name}":`, error.message);
     }
-
-    allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-
-    if (allVideos.length === 0) {
-      videoFeed.innerHTML = '<p class="youtube-feed-message">No YouTube videos could be loaded.</p>';
-      return;
-    }
-
-    videoFeed.innerHTML = '';
-    for (const video of allVideos) {
-      videoFeed.appendChild(createVideoCard(video));
-    }
-
-    initializeYouTubeScroll(videoFeed);
-  } catch (error) {
-    console.error(`Failed to load videos for #${containerId}:`, error);
-    videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load YouTube videos. Check the browser console.</p>';
   }
+
+  allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+
+  if (allVideos.length === 0) {
+    videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load YouTube videos right now.</p>';
+    return;
+  }
+
+  videoFeed.innerHTML = '';
+  for (const video of allVideos) {
+    videoFeed.appendChild(createVideoCard(video));
+  }
+
+  initializeYouTubeScroll(videoFeed);
 }
 
 // =========================================================================
@@ -216,19 +251,10 @@ async function loadYouTubeSearchFeed(topics, containerId) {
   let allVideos = [];
   const seenVideoIds = new Set();
 
-  try {
-    for (const topic of topics) {
+  for (const topic of topics) {
+    try {
       const url = `${WORKER_URL}?q=${encodeURIComponent(topic)}&maxResults=${VIDEOS_PER_TOPIC}`;
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error(`Worker returned HTTP ${response.status} for "${topic}"`);
-      }
-
-      const data = await response.json();
-      if (data.error) {
-        throw new Error(data.error.message || JSON.stringify(data.error));
-      }
+      const data = await fetchWithCache(url);
 
       const items = data.items || [];
       for (const item of items) {
@@ -238,8 +264,8 @@ async function loadYouTubeSearchFeed(topics, containerId) {
 
         seenVideoIds.add(videoId);
         allVideos.push({
-          artist: snippet.channelTitle || topic,
-          title: snippet.title,
+          artist: decodeHtml(snippet.channelTitle || topic),
+          title: decodeHtml(snippet.title),
           videoId: videoId,
           publishedAt: snippet.publishedAt,
           thumbnail:
@@ -250,25 +276,24 @@ async function loadYouTubeSearchFeed(topics, containerId) {
             ''
         });
       }
+    } catch (error) {
+      console.warn(`Skipped topic "${topic}":`, error.message);
     }
-
-    allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-
-    if (allVideos.length === 0) {
-      videoFeed.innerHTML = '<p class="youtube-feed-message">No videos found for these topics.</p>';
-      return;
-    }
-
-    videoFeed.innerHTML = '';
-    for (const video of allVideos) {
-      videoFeed.appendChild(createVideoCard(video));
-    }
-
-    initializeYouTubeScroll(videoFeed);
-  } catch (error) {
-    console.error(`Failed to load topic search feed for #${containerId}:`, error);
-    videoFeed.innerHTML = '<p class="youtube-feed-message">Unable to load topic videos. Check the browser console.</p>';
   }
+
+  allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+
+  if (allVideos.length === 0) {
+    videoFeed.innerHTML = '<p class="youtube-feed-message">Topic videos temporarily rate-limited. Try again later.</p>';
+    return;
+  }
+
+  videoFeed.innerHTML = '';
+  for (const video of allVideos) {
+    videoFeed.appendChild(createVideoCard(video));
+  }
+
+  initializeYouTubeScroll(videoFeed);
 }
 
 // =========================================================================

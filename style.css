@@ -1,16 +1,16 @@
 * { 
   box-sizing: border-box; 
 }
-
 body {
   font-family: Arial, sans-serif;
   text-align: center;
-  margin: 0;
+  margin: 0 40px 40px 40px;
   padding: 20px;
+  padding-bottom: 20px;
   display: flex;
   flex-direction: column;
-  height: 100vh; /* Changed from min-height so it fits the exact screen */
-  overflow: hidden; /* Prevents the outer page from scrolling */
+  height: 100vh;
+  overflow: hidden;
 
   /* Polka Dot CSS Background Pattern */
   background-color: #B6E2FF;
@@ -26,26 +26,19 @@ body > *:not(main) {
   flex-shrink: 0;
 }
 
-main {
-  flex: 1; /* Stretches to fill the remaining vertical space */
-  min-height: 0; /* Allows <main> to shrink below its content height */
-  overflow-y: auto; /* Adds the scrollbar strictly inside <main> */
-  padding: 20px 0; /* 20px top/bottom, 0 left/right */
-}
-
 /* ==========================================================================
-   2. Header & Navigation
+   1. Header & Navigation
    ========================================================================== */
-.hdr { 
-  letter-spacing: 0.3em; 
+.header { 
+  letter-spacing: 0.3em;  
+  padding-top: 0;
   padding-bottom: 10px; 
 }
-
-.hdr h1 { 
-  margin: 0; 
-  font-size: 4rem; 
+header h1 {
+  font-size: 6vh;
+  line-height: 0.9;
+  margin: 0;
 }
-
 .small-text {
     font-size: 0.6em;
     vertical-align: middle; /* Optional: keeps the text aligned nicely */
@@ -95,6 +88,7 @@ border-top-right-radius: 4px;
   border-radius: 8px;
   background-color: #fafafa;
   padding: 12px 44px 16px;
+  margin-top: 20px;
   margin-bottom: 10px;
 }
 
@@ -204,13 +198,19 @@ border-top-right-radius: 4px;
 }
 
 /* ==========================================================================
-   3. Main Content Area & Layouts
+   3. Main
    ========================================================================== */
-.main { 
-  flex: 1; 
-  margin: 20px 0; 
-  width: 100%;
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 0;
 }
+
+/* ==========================================================================
+   3. sort Button
+   ========================================================================== */
 
 #sortBtn {
     display: block;
@@ -230,6 +230,14 @@ border-top-right-radius: 4px;
     color: #000000;
 }
 
+/* ==========================================================================
+   3. Main Content Area & Layouts
+   ========================================================================== */
+.main { 
+  flex: 1; 
+  margin: 20px 0; 
+  width: 100%;
+}
 
 .menu {
   padding: 10px; 
@@ -377,10 +385,55 @@ html {
   font-weight: bold; 
 }
 
-    /*<- - - - - - - - Media Queries - - - - - - - >*/
+
 /* ==========================================================================
-   Strict Multi-Step Breakpoints (1 to 5 Columns)
+   <- - - - - - - - Media Queries - - - - - - - >
    ========================================================================= */
+@media screen and (max-width: 768px) {
+  .hide-mobile {
+    display: none;
+  }
+  
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin: 4px auto 0 auto;
+    padding: 4px 0 2px 0;
+    box-sizing: border-box;
+    text-align: center;
+  }
+
+  header h1 {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    text-align: center;
+    font-size: clamp(2.4rem, 11vw, 3.6rem);
+    line-height: 1;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* Removes extra top margin on the first YouTube container */
+  .youtube-feed-wrapper:first-of-type {
+    margin-top: 6px;
+  }
+  
+  body {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    margin: 0 12px;
+    padding: 0 8px 40px 8px;
+  }
+
+  .grid-row {
+    overflow: visible;
+    height: auto;
+  }
+}
 
 /* STEP 1: Smartphones (Up to 599px) -> 1 Column */
 @media screen and (max-width: 599px) {
